@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>酶濃度與受質濃度對反應速率的影響</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-title">
+      <h1>新陳代謝與酶：濃度對反應速率的影響</h1>
+      <span class="subtitle">活性部位結合視像化與反應速率探究</span>
+    </div>
+    <nav class="tab-bar" role="tablist" aria-label="實驗切換">
+      <button id="tab-exp1" class="tab-btn active" role="tab" aria-selected="true">
+        實驗一：酶濃度
+      </button>
+      <button id="tab-exp2" class="tab-btn" role="tab" aria-selected="false">
+        實驗二：受質濃度
+      </button>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- 左欄：上下分區反應槽與控制區 -->
+    <section class="panel panel-left">
+      <div class="status-strip">
+        <div id="limiting-badge" class="limiting-badge badge-neutral">
+          <span class="badge-label">當前限制因素</span>
+          <strong id="limiting-text">缺乏酶（反應尚未進行）</strong>
+        </div>
+        <div class="occupancy-pill">
+          <span>活性部位佔用：</span>
+          <strong id="occupancy-text">0 / 0</strong>
+        </div>
+      </div>
+
+      <!-- 輪次時間與反應進度列 -->
+      <div class="timer-strip">
+        <div class="timer-readout">
+          <span class="timer-label">經過時間</span>
+          <strong id="timer-display">0.0</strong>
+          <span class="timer-unit">秒（每輪 1.0 秒）</span>
+        </div>
+        <div class="progress-block">
+          <div class="progress-text">
+            <span id="progress-label">累積已反應受質</span>
+            <strong id="progress-count">0 / 12 個</strong>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="canvas-wrapper micro-wrapper">
+        <canvas id="micro-canvas"></canvas>
+      </div>
+
+      <div class="chamber-footer">
+        <div class="legend">
+          <span class="legend-item"><i class="dot dot-substrate"></i>上方：受質分子</span>
+          <span class="legend-item"><i class="dot dot-enzyme-idle"></i>下方：空置的酶</span>
+          <span class="legend-item"><i class="dot dot-enzyme-working"></i>催化中（1 秒/輪）</span>
+        </div>
+        <div class="playback-controls">
+          <button id="btn-slow" class="btn-chip" type="button">慢動作</button>
+          <button id="btn-pause" class="btn-chip" type="button">暫停觀察</button>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div id="experiment-condition-note" class="fixed-note">
+          固定條件：<strong>受質數目固定為 12 個</strong>（排於上方）；每 <strong>1 秒</strong>為一輪觀察有多少受質下落與酶結合
+        </div>
+
+        <!-- 預設濃度選項列 -->
+        <div class="preset-section">
+          <div class="preset-header">
+            <span id="preset-label" class="control-label">選擇酶分子數目（個）：</span>
+            <span id="molecule-summary" class="molecule-summary">上方受質：12 個｜下方酶：0 個</span>
+          </div>
+          <div id="preset-buttons" class="preset-grid" role="group" aria-label="濃度選項"></div>
+        </div>
+
+        <!-- 開始演示 / 重設按鈕 -->
+        <div class="run-controls">
+          <button id="btn-start" class="btn-primary" type="button">▶ 開始反應演示</button>
+          <button id="btn-rerun" class="btn-ghost" type="button">重設此組</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右欄：點算輸入驗證、動態曲線圖與微觀解說 -->
+    <section class="panel panel-right">
+      <div class="inquiry-header">
+        <div class="step-guide">
+          <span class="step-tag">探究步驟</span>
+          <span>點選濃度 → 觀察每 1 秒反應多少個受質 → 輸入速率繪點</span>
+        </div>
+        <span id="point-counter" class="point-counter">已收集：0 / 4 點</span>
+      </div>
+
+      <!-- 速率輸入與驗證卡片 -->
+      <div id="calc-card" class="calc-card">
+        <div id="calc-prompt" class="calc-prompt">
+          請點選一組分子數目，再點擊左側「▶ 開始反應演示」觀察每秒反應的受質數目。
+        </div>
+
+        <!-- 濃度 = 0 時可直接記錄原點 -->
+        <div id="zero-action-row" class="calc-input-row hidden">
+          <button id="btn-record-zero" class="btn-primary" type="button">
+            確認反應速率 = 0 個/秒（記錄原點）
+          </button>
+        </div>
+
+        <!-- 觀察後輸入每秒反應的受質數目 -->
+        <div id="rate-input-row" class="calc-input-row hidden">
+          <label for="rate-input" class="rate-formula">反應速率 =</label>
+          <input
+            id="rate-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="輸入整數"
+          />
+          <span class="rate-unit">個受質 / 秒</span>
+          <button id="btn-submit-rate" class="btn-primary btn-submit" type="button">驗證並繪點</button>
+        </div>
+
+        <div id="calc-feedback" class="feedback-bar" aria-live="polite"></div>
+      </div>
+
+      <div class="graph-toolbar">
+        <button id="btn-theory" class="btn-secondary" type="button" disabled>顯示完整曲線（需收集 4 點）</button>
+        <button id="btn-reset" class="btn-ghost btn-danger-text" type="button">清除全部數據</button>
+      </div>
+
+      <div class="canvas-wrapper graph-wrapper">
+        <canvas id="graph-canvas"></canvas>
+      </div>
+
+      <div class="explanation-card">
+        <h2 id="explanation-title">微觀狀態觀察</h2>
+        <p id="explanation-text"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html> 
