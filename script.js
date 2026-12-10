@@ -8,16 +8,16 @@ const CONFIG = {
   // 實驗一（酶濃度）：固定 12 個受質在上方，調整下方酶分子數目
   exp1: {
     fixedSubstrates: 12,
-    levels: [0, 2, 3, 4, 6, 12, 18],
-    xMax: 18,
+    levels: [0, 3, 6, 9, 12, 24, 36],
+    xMax: 36,
     yMax: 18
   },
 
   // 實驗二（受質濃度）：固定 12 個酶在下方，調整上方初始受質數目
   exp2: {
     fixedEnzymes: 12,
-    levels: [0, 3, 6, 9, 12, 18, 24],
-    xMax: 24,
+    levels: [0, 3, 6, 9, 12, 24, 36],
+    xMax: 36,
     yMax: 15
   },
 
@@ -60,7 +60,7 @@ const demo = {
   phase: "ready",        // "ready" | "running" | "finished" | "recorded"
   totalEnzymes: 0,
   totalSubstrates: 0,
-  expectedRate: 0,       // 每秒反應的受質數目（個/秒）
+  expectedRate: 0,       // 初始反應速率：第 1 秒反應的受質數目（個/秒）
   totalBatches: 0,
   currentBatch: 0,
   batchElapsed: 0,       // 當前輪次已進行時間（0 -> 1.0 秒）
@@ -236,11 +236,15 @@ function getPedagogicalInfo() {
       };
     }
     if (E < S) {
+      const extraNote =
+        S % E !== 0
+          ? `（第 1 秒有 ${E} 個受質同時結合反應，第 2 秒只餘下最後 ${S % E} 個受質完成反應；量度速率以第 1 秒的初始反應速率為準。）`
+          : "";
       return {
         limitingText: "酶的濃度（此時受質過剩）",
         badgeClass: "badge-enzyme",
-        expTitle: `受質過剩（下方 ${E} 個酶 vs 上方 ${S} 個受質）：每秒反應 ${E} 個受質`,
-        expDesc: `上方有足夠多餘受質排隊，每 1 秒內下方 ${E} 個酶的活性部位全部滿載運作，速率隨酶的數目增加而直線上升。`
+        expTitle: `受質過剩（下方 ${E} 個酶 vs 上方 ${S} 個受質）：初始速率為 ${E} 個/秒`,
+        expDesc: `開始時上方受質多於酶，第 1 秒內下方 ${E} 個酶的活性部位全部滿載運作，速率隨酶的數目增加而直線上升。${extraNote}`
       };
     }
     if (E === S) {
@@ -248,7 +252,7 @@ function getPedagogicalInfo() {
         limitingText: "臨界點（受質剛好全數結合）",
         badgeClass: "badge-critical",
         expTitle: `酶與受質數目相等（${E} 個酶 vs ${S} 個受質）：每秒反應 ${S} 個受質`,
-        expDesc: "上方 12 個受質剛好在一輪（1 秒）內全數落入下方 12 個酶的活性部位。試試看點選 18 個酶會發生甚麼變化。"
+        expDesc: "上方 12 個受質剛好在一輪（1 秒）內全數落入下方 12 個酶的活性部位。試試看點選 24 或 36 個酶會發生甚麼變化。"
       };
     }
     return {
@@ -282,7 +286,7 @@ function getPedagogicalInfo() {
         limitingText: "臨界點（所有活性部位剛好被佔用）",
         badgeClass: "badge-critical",
         expTitle: `所有 12 個酶的活性部位都被佔用：達最高反應速率（${E} 個/秒）`,
-        expDesc: "下方 12 個酶的活性部位全部滿載。若繼續將受質增至 18 或 24 個，觀察多出來的受質會停留在哪裡。"
+        expDesc: "下方 12 個酶的活性部位全部滿載。若繼續將受質增至 24 或 36 個，觀察多出來的受質會停留在哪裡。"
       };
     }
     return {
@@ -367,11 +371,11 @@ function updateUI() {
 
   if (isExp1) {
     dom.experimentConditionNote.innerHTML =
-      "固定條件：<strong>受質數目固定為 12 個</strong>（排於上方）；每 <strong>1 秒</strong>為一輪觀察有多少受質下落與酶結合";
+      "固定條件：<strong>受質數目固定為 12 個</strong>（排於上方）；每 <strong>1 秒</strong>為一輪，觀察<strong>第 1 秒（初始速率）</strong>有多少受質結合反應";
     dom.presetLabel.textContent = "選擇下方酶分子數目（個）：";
   } else {
     dom.experimentConditionNote.innerHTML =
-      "固定條件：<strong>酶分子數目固定為 12 個</strong>（排於下方）；每 <strong>1 秒</strong>為一輪觀察有多少受質能同時結合";
+      "固定條件：<strong>酶分子數目固定為 12 個</strong>（排於下方）；每 <strong>1 秒</strong>為一輪，觀察有多少受質能同時結合反應";
     dom.presetLabel.textContent = "選擇上方初始受質數目（個）：";
   }
 
@@ -419,12 +423,15 @@ function updateUI() {
       dom.zeroActionRow.classList.remove("hidden");
     }
   } else if (demo.phase === "ready") {
-    dom.calcPrompt.textContent = `已就緒（${currentConc} ${unitWord}）。請點擊左側「▶ 開始反應演示」觀察每 1 秒反應多少個受質。`;
+    dom.calcPrompt.textContent = `已就緒（${currentConc} ${unitWord}）。請點擊左側「▶ 開始反應演示」觀察第 1 秒反應多少個受質。`;
   } else if (demo.phase === "running") {
-    dom.calcPrompt.textContent = "觀察每一輪（1.0 秒）有多少個受質下落結合並完成反應（可按「暫停觀察」點算）…";
+    dom.calcPrompt.textContent = "觀察第 1 秒（1.0 秒內）有多少個受質下落結合並完成反應（可按「暫停觀察」點算）…";
   } else if (demo.phase === "finished") {
     dom.calcCard.classList.add("ready-to-solve");
-    dom.calcPrompt.textContent = `演示完成！請輸入剛才每 1 秒反應的受質數目（個/秒）：`;
+    dom.calcPrompt.textContent =
+      isExp1 && E === 9
+        ? "演示完成！請輸入剛才第 1 秒（初始反應速率）反應的受質數目（個/秒）："
+        : "演示完成！請輸入剛才每 1 秒反應的受質數目（個/秒）：";
     dom.rateInputRow.classList.remove("hidden");
   } else if (demo.phase === "recorded") {
     dom.calcCard.classList.add("solved");
@@ -473,7 +480,7 @@ function handleSubmitRate() {
 
   const clean = normalizeNumberInput(dom.rateInput.value);
   if (!/^\d+(\.\d+)?$/.test(clean)) {
-    setFeedback("請輸入整數（例如 3、6、12）。", true);
+    setFeedback("請輸入整數（例如 3、6、9、12）。", true);
     return;
   }
 
@@ -505,8 +512,15 @@ function handleSubmitRate() {
       );
       return;
     }
+    if (E === 9 && (userVal === 3 || userVal === 6)) {
+      setFeedback(
+        "留意第 1 秒有 9 個受質同時結合（第 2 秒只因受質快用完才剩 3 個），請輸入第 1 秒的初始反應速率！",
+        true
+      );
+      return;
+    }
     setFeedback(
-      `再數一次：可按「↻ 重播此組動畫」並使用「慢動作」或「暫停觀察」，點算每 1 秒有幾個受質落入下方結合。`,
+      "再數一次：可按「↻ 重播此組動畫」並使用「慢動作」或「暫停觀察」，點算第 1 秒有幾個受質落入下方結合。",
       true
     );
   } else {
@@ -520,7 +534,7 @@ function handleSubmitRate() {
       return;
     }
     setFeedback(
-      `再數一次：下方共有 12 個酶，觀察每 1 秒內有多少個活性部位亮起進度環。`,
+      "再數一次：下方共有 12 個酶，觀察每 1 秒內有多少個活性部位亮起進度環。",
       true
     );
   }
@@ -561,7 +575,7 @@ function drawRoundedRectPath(ctx, x, y, width, height, radius) {
 }
 
 /* =========================================================
-   左欄繪圖：上受質區、下實心酶區（12 個一行）與批次下落鎖鑰動畫
+   左欄繪圖：上受質區、下實心酶區（每行 12 個，支援最多 3 行共 36 個）
    ========================================================= */
 function computeSubstrateSlots(w, h, count) {
   const slots = [];
@@ -569,10 +583,18 @@ function computeSubstrateSlots(w, h, count) {
 
   const maxCols = 12;
   const rows = Math.ceil(count / maxCols);
-  const topY0 = rows === 1 ? h * 0.25 : h * 0.17;
-  const rowGap = h * 0.16;
-  const usableW = w - 52;
+  let topY0 = h * 0.27;
+  let rowGap = 0;
 
+  if (rows === 2) {
+    topY0 = h * 0.19;
+    rowGap = h * 0.16;
+  } else if (rows >= 3) {
+    topY0 = h * 0.145;
+    rowGap = h * 0.115;
+  }
+
+  const usableW = w - 50;
   for (let i = 0; i < count; i++) {
     const row = Math.floor(i / maxCols);
     const col = i % maxCols;
@@ -593,10 +615,18 @@ function computeEnzymeSlots(w, h, count) {
 
   const maxCols = 12;
   const rows = Math.ceil(count / maxCols);
-  const botY0 = rows === 1 ? h * 0.74 : h * 0.65;
-  const rowGap = h * 0.2;
-  const usableW = w - 52;
+  let botY0 = h * 0.74;
+  let rowGap = 0;
 
+  if (rows === 2) {
+    botY0 = h * 0.66;
+    rowGap = h * 0.18;
+  } else if (rows >= 3) {
+    botY0 = h * 0.615;
+    rowGap = h * 0.13;
+  }
+
+  const usableW = w - 50;
   for (let i = 0; i < count; i++) {
     const row = Math.floor(i / maxCols);
     const col = i % maxCols;
@@ -615,18 +645,18 @@ function drawUpwardEnzyme(ctx, x, y, r, isWorking, progress) {
   const notchAngle = 0.56;
 
   if (isWorking) {
-    const ringR = r + 3.8;
+    const ringR = r + 3.2;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, ringR, 0, Math.PI * 2);
     ctx.strokeStyle = CONFIG.colors.progressTrack;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(x, y, ringR, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
     ctx.strokeStyle = CONFIG.colors.progressRing;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.lineCap = "round";
     ctx.stroke();
     ctx.restore();
@@ -638,12 +668,12 @@ function drawUpwardEnzyme(ctx, x, y, r, isWorking, progress) {
 
   ctx.beginPath();
   ctx.arc(0, 0, r, notchAngle, Math.PI * 2 - notchAngle, false);
-  ctx.lineTo(1.8, 0);
+  ctx.lineTo(1.5, 0);
   ctx.closePath();
 
   ctx.fillStyle = CONFIG.colors.enzymeBody;
   ctx.strokeStyle = CONFIG.colors.enzymeStroke;
-  ctx.lineWidth = 1.8;
+  ctx.lineWidth = 1.6;
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -664,7 +694,7 @@ function drawDownwardSubstrate(ctx, tipX, tipY, len, alpha = 1) {
 
   ctx.fillStyle = CONFIG.colors.substrateFill;
   ctx.strokeStyle = CONFIG.colors.substrateStroke;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.3;
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -704,25 +734,28 @@ function drawMicroCanvas() {
   ctx.fillStyle = "#64748b";
   ctx.font = "600 11.5px system-ui, -apple-system, 'PingFang TC', sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText("受質區（待反應）", 12, 17);
-  ctx.fillText("酶區（活性部位朝上）", 12, dividerY + 16);
+  ctx.fillText("受質區（待反應）", 12, 16);
+  ctx.fillText("酶區（活性部位朝上）", 12, dividerY + 15);
   ctx.restore();
 
-  // 2. 計算整齊排列座標與分子尺寸
+  // 2. 計算整齊排列座標與分子尺寸（3 行時自動縮小確保不重疊）
   const subSlots = computeSubstrateSlots(w, h, demo.totalSubstrates);
   const enzSlots = computeEnzymeSlots(w, h, demo.totalEnzymes);
-  const enzymeR = Math.min(15.5, Math.max(10.5, w / 39));
-  const subLen = enzymeR * 0.86;
+  const hasThreeEnzRows = demo.totalEnzymes > 24;
+  const enzymeR = hasThreeEnzRows
+    ? Math.min(11.5, Math.max(8.5, Math.min(w / 44, h / 25)))
+    : Math.min(15, Math.max(10.5, w / 39));
+  const subLen = enzymeR * 0.88;
 
   // 3. 完成催化綠色光波
   for (let i = 0; i < demo.ripples.length; i++) {
     const rp = demo.ripples[i];
     const progress = rp.age / rp.maxAge;
-    const radius = enzymeR + progress * 14;
+    const radius = enzymeR + progress * 12;
     ctx.beginPath();
     ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(16, 185, 129, ${(1 - progress) * 0.7})`;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
 
@@ -776,9 +809,9 @@ function drawMicroCanvas() {
   if (currentConc === 0) {
     drawCanvasBanner(ctx, w, h, "數目為 0，無法進行催化反應");
   } else if (demo.phase === "ready") {
-    drawCanvasBanner(ctx, w, h, "已就緒：點擊下方「▶ 開始反應演示」觀察每 1 秒結合數量");
+    drawCanvasBanner(ctx, w, h, "已就緒：點擊下方「▶ 開始反應演示」觀察第 1 秒結合數量");
   } else if (demo.phase === "finished") {
-    drawCanvasBanner(ctx, w, h, "演示完成！請於右欄輸入每 1 秒反應的受質數目");
+    drawCanvasBanner(ctx, w, h, "演示完成！請於右欄輸入第 1 秒反應的受質數目");
   }
 }
 
@@ -788,9 +821,9 @@ function drawCanvasBanner(ctx, w, h, text) {
   const textW = ctx.measureText(text).width;
   const padX = 14;
   const boxW = Math.min(w - 20, textW + padX * 2);
-  const boxH = 28;
+  const boxH = 26;
   const bx = (w - boxW) / 2;
-  const by = h - boxH - 8;
+  const by = h - boxH - 6;
 
   ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
   drawRoundedRectPath(ctx, bx, by, boxW, boxH, 8);
@@ -822,12 +855,12 @@ function drawGraphCanvas() {
 
   ctx.clearRect(0, 0, w, h);
 
-  // 1. 輔助格線
+  // 1. 輔助格線（每 3 格一條線，讓 3、9 等數據點對齊格線）
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 1;
   ctx.beginPath();
-  const xStep = 3;
-  for (let x = xStep; x <= xMax; x += xStep) {
+  const xGridStep = 3;
+  for (let x = xGridStep; x <= xMax; x += xGridStep) {
     const px = toX(x);
     ctx.moveTo(px, pad.top);
     ctx.lineTo(px, pad.top + plotH);
@@ -876,11 +909,12 @@ function drawGraphCanvas() {
   ctx.closePath();
   ctx.fill();
 
-  // 刻度數字
+  // 刻度數字（X 軸每 6 標示保持版面清爽）
   ctx.fillStyle = "#475569";
   ctx.font = "500 11px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
-  for (let x = 0; x <= xMax; x += xStep) {
+  const xLabelStep = 6;
+  for (let x = 0; x <= xMax; x += xLabelStep) {
     ctx.fillText(String(x), toX(x), pad.top + plotH + 17);
   }
   ctx.textAlign = "right";
@@ -904,16 +938,18 @@ function drawGraphCanvas() {
   if (isExp1 && state.exp1.showTheory) {
     const S = CONFIG.exp1.fixedSubstrates;
 
+    // 若受質持續過剩的延伸虛線 (0,0) -> (18,18)
     ctx.save();
     ctx.setLineDash([6, 5]);
     ctx.strokeStyle = CONFIG.colors.curveExcessRef;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(toX(0), toY(0));
-    ctx.lineTo(toX(xMax), toY(xMax));
+    ctx.lineTo(toX(yMax), toY(yMax));
     ctx.stroke();
     ctx.restore();
 
+    // 受質數目有限（12個）主折線 (0,0) -> (12,12) -> (36,12)
     ctx.save();
     ctx.strokeStyle = CONFIG.colors.curveMain;
     ctx.lineWidth = 3;
@@ -925,10 +961,11 @@ function drawGraphCanvas() {
 
     ctx.font = "700 12px system-ui, -apple-system, 'PingFang TC', sans-serif";
     ctx.fillStyle = CONFIG.colors.curveExcessRef;
-    ctx.textAlign = "right";
-    ctx.fillText("若受質持續過剩", toX(xMax) - 4, toY(xMax) + 16);
+    ctx.textAlign = "left";
+    ctx.fillText("若受質持續過剩", toX(yMax) + 6, toY(yMax) + 12);
 
     ctx.fillStyle = CONFIG.colors.curveMain;
+    ctx.textAlign = "right";
     ctx.fillText("受質數目有限（12個）", toX(xMax) - 4, toY(S) - 9);
     ctx.restore();
   }
@@ -936,6 +973,7 @@ function drawGraphCanvas() {
   if (!isExp1 && state.exp2.showTheory) {
     const E = CONFIG.exp2.fixedEnzymes;
 
+    // 最高反應速率水平虛線
     ctx.save();
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = "#64748b";
@@ -946,6 +984,7 @@ function drawGraphCanvas() {
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // 飽和折線 (0,0) -> (12,12) -> (36,12)
     ctx.strokeStyle = CONFIG.colors.curveSub;
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -965,7 +1004,7 @@ function drawGraphCanvas() {
 
     ctx.fillStyle = "#b45309";
     ctx.textAlign = "left";
-    ctx.fillText("酶過剩（部分活性部位空置）", toX(6.5), toY(5.2));
+    ctx.fillText("酶過剩（部分活性部位空置）", toX(8), toY(4.5));
     ctx.restore();
   }
 
